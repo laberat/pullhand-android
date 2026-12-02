@@ -55,7 +55,7 @@ public final class MainActivity extends Activity {
     private boolean dark;
     private boolean nextPaletteReady;
     private int paletteIndex;
-    private int paper, behind, ink, muted, rule, accent, buttonFill;
+    private int paper, ink, muted, rule, accent, buttonFill;
 
     @Override public void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
@@ -72,7 +72,6 @@ public final class MainActivity extends Activity {
 
     private void applyColors() {
         paper = dark ? 0xff251f1c : 0xfff9f4eb;
-        behind = dark ? 0xff231d1a : 0xfff5eee3;
         ink = dark ? 0xfff9eee3 : 0xff29201d;
         muted = dark ? 0xffd0bdb0 : 0xff6d584e;
         rule = dark ? 0xff53433a : 0xffe1d5c6;
@@ -98,7 +97,7 @@ public final class MainActivity extends Activity {
 
     private void buildPage() {
         pullHand = new PullHandLayout(this);
-        pullHand.setBackgroundColor(behind);
+        pullHand.setBackgroundColor(paper);
         pullHand.setArtworkColors(dark ? 0xff0e0b0a : 0xff4d312d,
                 dark ? 0xff513935 : 0xffd5bcae, dark);
 

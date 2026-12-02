@@ -1,10 +1,12 @@
 # PullHand for Android
 
-原生 Android 下拉刷新组件，最低支持 Android 8.0（API 26）。在 [FlowLab 的 Pullhand 视频](https://www.flowlab.im/assets/pullhand) 中，小手会随下拉伸出，等待时摇晃，刷新后握住页面并把它拽回去。Android 版本用 Canvas 绘制手和光影，收拢时用网格扭曲页面顶部，让页面内容与褶皱一起移动。
+原生 Android 下拉刷新组件，最低支持 Android 8.0（API 26）。小手跟随下拉伸出，等待时探向两侧，刷新后合拢手指，把页面拽回去。小手从手臂到指尖共用一条可变形的贝塞尔轮廓。页面快照和高分辨率的褶皱明暗图随同一块布面变形，握点先收紧，两侧的褶峰随后抬起。
+
+动作参考 [FlowLab](https://www.flowlab.im/assets/pullhand) 和 [X 上的演示](https://x.com/dev_TEMITAYO/status/2127326779236884851/video/1)。
 
 ## 运行 Demo
 
-可以先看[模拟器实录](demo/pullhand-android.mp4)。
+[真机实录](demo/pullhand-android.mp4)展示一次完整的刷新。[握持瞬间的原尺寸截图](demo/pullhand-grip.png)可以放大查看指尖和折脊。
 
 用 Android Studio 打开项目，运行 `app`。也可以用 JDK 17 或以上及 Android SDK 36 构建。
 
@@ -39,3 +41,4 @@ pullHand.setOnRefreshListener(completion -> {
 - `setOnStateChangedListener()` 可同步刷新提示。可在 `IDLE` 时替换页面数据，使回收动效与内容更新自然衔接。
 - 滚动列表包在其他布局里时，用 `setCanScrollUpCallback()` 查询实际列表的滚动状态。
 - 褶皱使用普通 View 的绘制快照。通过独立 Surface 输出的内容无法进入这个快照。
+- 小手的轮廓可在 `HandDrawing.java` 中调整。修改布面高度模型后，运行 `tools/bake-pullhand-cloth.sh` 重新生成高度和光照图。此步骤需要 C++17 和 FFmpeg，日常 Android 构建直接使用已生成的资源。

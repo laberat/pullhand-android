@@ -7,8 +7,8 @@ import android.animation.ValueAnimator;
 import android.content.Context;
 import android.graphics.Bitmap;
 import android.graphics.Canvas;
-import android.graphics.Color;
 import android.graphics.Paint;
+import android.graphics.Rect;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
@@ -42,15 +42,16 @@ public final class PullHandLayout extends FrameLayout {
         boolean canScrollUp(View content);
     }
 
-    private static final int GRIP_MS = 305;
-    private static final int REEL_MS = 245;
-    private static final int SETTLE_MS = 320;
+    private static final int GRIP_MS = 280;
+    private static final int REEL_MS = 270;
+    private static final int SETTLE_MS = 420;
     private static final LinearInterpolator LINEAR = new LinearInterpolator();
 
     private final Handler mainHandler = new Handler(Looper.getMainLooper());
     private final float density;
     private final int touchSlop;
     private final HandDrawing hand;
+    private final HandSearch search = new HandSearch();
     private final PaperDrawing paper;
     private final Paint meshPaint = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
 
@@ -60,6 +61,7 @@ public final class PullHandLayout extends FrameLayout {
     private State state = State.IDLE;
     private ValueAnimator animator;
     private Bitmap snapshot;
+    private int snapshotPadding;
     private boolean reducedMotion;
     private boolean dragging;
     private int activePointer = MotionEvent.INVALID_POINTER_ID;
@@ -68,8 +70,14 @@ public final class PullHandLayout extends FrameLayout {
     private float topAnchor;
     private float pull;
     private float swing;
+    private float elbow;
+    private float wristFlex;
+    private float handDip;
     private float grip;
-    private float crease;
+    private float gripLift;
+    private float nearTension;
+    private float farTension;
+    private float clothLag;
     private long refreshId;
 
     public PullHandLayout(Context context) {
@@ -86,7 +94,7 @@ public final class PullHandLayout extends FrameLayout {
         topAnchor = 5 * density;
         touchSlop = ViewConfiguration.get(context).getScaledTouchSlop();
         hand = new HandDrawing(density);
-        paper = new PaperDrawing(density);
+        paper = new PaperDrawing(getResources(), density);
         setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_YES);
     }
 
@@ -288,10 +296,16 @@ public final class PullHandLayout extends FrameLayout {
             pull = 0;
             invalidate();
         } else {
-            animate(1400, ValueAnimator.INFINITE, elapsed -> {
-                pull = lerp(startPull, restPull(), easeOut(animationTime() / 210f));
-                swing = (float) Math.sin(elapsed / 1400f * 2 * Math.PI)
-                        * smooth(animationTime() / 320f);
+            animate(HandSearch.DURATION, ValueAnimator.INFINITE, elapsed -> {
+                float time = animationTime();
+                float entrance = smooth(time / 215f);
+                search.sample(elapsed);
+                pull = lerp(startPull, restPull(), easeOut(time / 260f));
+                swing = search.sway * entrance;
+                elbow = search.elbow * entrance;
+                wristFlex = search.flex * entrance;
+                handDip = search.dip * entrance;
+                grip = search.curl * entrance;
             }, null);
         }
         OnRefreshListener listener = onRefresh;
@@ -321,31 +335,54 @@ public final class PullHandLayout extends FrameLayout {
         changeState(State.RELEASING);
         float startPull = pull;
         float startSwing = swing;
+        float startElbow = elbow;
+        float startWrist = wristFlex;
+        float startDip = handDip;
+        float startGrip = grip;
+        capturePaper();
         animate(GRIP_MS + REEL_MS + SETTLE_MS, 0, elapsed -> {
-            tensedPose(elapsed, startPull, startSwing);
-            if (crease > 0.005f && snapshot == null) {
-                capturePaper();
+            if (elapsed < GRIP_MS) {
+                float turn = smooth(elapsed / 154f);
+                float fingers = smooth((elapsed - 26f) / 157f);
+                pull = lerp(startPull, restPull(), turn);
+                swing = startSwing * (1f - turn);
+                elbow = startElbow * (1f - smooth(elapsed / 206f));
+                wristFlex = lerp(startWrist, -7, turn);
+                handDip = startDip * (1 - turn) + 2.8f * fingers * (1 - smooth((elapsed - 138) / 142f));
+                grip = lerp(startGrip, 1, fingers);
             }
+            drawClothPose(elapsed);
         }, this::resetVisuals);
     }
 
-    private void tensedPose(float elapsed, float startPull, float startSwing) {
+    private void drawClothPose(float elapsed) {
         if (elapsed < GRIP_MS) {
-            float turn = smooth(elapsed / 135f);
-            pull = lerp(startPull, restPull(), turn);
-            swing = startSwing * (1f - turn);
-            grip = smooth((elapsed - 25f) / 155f);
-            crease = 0.20f * smooth((elapsed - 125f) / 150f);
-        } else if (elapsed < GRIP_MS + REEL_MS) {
-            float reel = (elapsed - GRIP_MS) / REEL_MS;
-            pull = restPull() * (1f - reel * reel * (2f - reel));
-            crease = lerp(0.20f, 1f, smooth(reel));
-            grip = 1f;
-        } else {
-            pull = 0;
-            float settle = (elapsed - GRIP_MS - REEL_MS) / SETTLE_MS;
-            crease = (1f - easeOut(settle)) * (1f - 0.15f * settle);
+            nearTension = .47f * smooth((elapsed - 101f) / 175f);
+            farTension = .16f * smooth((elapsed - 146f) / 134f);
+            gripLift = 9 * density * smooth((elapsed - 120f) / 160f);
+            return;
         }
+        if (elapsed < GRIP_MS + REEL_MS) {
+            float reel = (elapsed - GRIP_MS) / REEL_MS;
+            float travel = reel * reel * (3 - 2 * reel);
+            pull = restPull() * (1 - travel);
+            grip = 1;
+            handDip = 0;
+            swing = .16f * (float) Math.sin(reel * Math.PI);
+            elbow = 0;
+            wristFlex = lerp(-7, 6, smooth(reel));
+            nearTension = lerp(.47f, 1, smooth(reel * 1.75f));
+            farTension = lerp(.16f, 1, smooth((reel - .06f) / .83f));
+            gripLift = density * lerp(9, 34, smooth(reel * 1.23f));
+            clothLag = 58f * reel * (1 - reel);
+            return;
+        }
+        float settle = clamp((elapsed - GRIP_MS - REEL_MS) / SETTLE_MS);
+        pull = 0;
+        gripLift = 34 * density * (1 - easeOut(settle));
+        nearTension = 1 - easeOut(settle / .76f);
+        farTension = (1 - settle) * (1 - settle);
+        clothLag = (float) Math.sin(settle * 2 * Math.PI) * 4f * (1 - settle) * (1 - settle);
     }
 
     private void cancelPull() {
@@ -417,7 +454,13 @@ public final class PullHandLayout extends FrameLayout {
         pull = 0;
         grip = 0;
         swing = 0;
-        crease = 0;
+        elbow = 0;
+        wristFlex = 0;
+        handDip = 0;
+        gripLift = 0;
+        nearTension = 0;
+        farTension = 0;
+        clothLag = 0;
         snapshot = null;
         changeState(State.IDLE);
         invalidate();
@@ -440,10 +483,25 @@ public final class PullHandLayout extends FrameLayout {
         if (content == null || content.getWidth() == 0 || content.getHeight() == 0) {
             return;
         }
-        int height = Math.min(content.getHeight(), Math.round(density * 280));
-        snapshot = Bitmap.createBitmap(content.getWidth(), height, Bitmap.Config.ARGB_8888);
-        snapshot.eraseColor(Color.TRANSPARENT);
-        content.draw(new Canvas(snapshot));
+        int width = content.getWidth();
+        int height = Math.min(content.getHeight(), Math.round(density * 292));
+        snapshotPadding = Math.round(Math.max(pull, restPull()) + 18 * density);
+        snapshot = Bitmap.createBitmap(width, snapshotPadding + height, Bitmap.Config.ARGB_8888);
+        Canvas texture = new Canvas(snapshot);
+        texture.save();
+        texture.translate(0, snapshotPadding);
+        content.draw(texture);
+        texture.restore();
+
+        // Extend the top edge of the page into the exposed area above the grip.
+        int[] firstRow = new int[width];
+        snapshot.getPixels(firstRow, 0, width, 0, snapshotPadding, width, 1);
+        Bitmap extendedEdge = Bitmap.createBitmap(firstRow, width, 1, Bitmap.Config.ARGB_8888);
+        texture.drawBitmap(extendedEdge, null, new Rect(0, 0, width, snapshotPadding), null);
+        float gripOffset = Math.max(1 - snapshotPadding / density,
+                Math.min(height / density - 1, (topAnchor - content.getTop()) / density - 3.5f));
+        paper.prepare(width, snapshot.getHeight(), snapshotPadding, getWidth() / 2f - content.getLeft(),
+                gripOffset);
     }
 
     @Override protected void dispatchDraw(Canvas canvas) {
@@ -453,27 +511,33 @@ public final class PullHandLayout extends FrameLayout {
             return;
         }
         float center = getWidth() / 2f;
-        boolean drawFold = snapshot != null && crease > 0.005f;
+        boolean drawFold = snapshot != null && Math.max(nearTension, farTension) > .005f;
         int layer = canvas.save();
         canvas.translate(0, pull);
         if (drawFold) {
-            canvas.clipRect(0, content.getTop() + snapshot.getHeight(), getWidth(), getHeight());
+            float join = content.getTop() + snapshot.getHeight() - snapshotPadding - 2 * density;
+            canvas.clipRect(0, join, getWidth(), getHeight());
         }
         super.dispatchDraw(canvas);
         canvas.restoreToCount(layer);
 
+        float exposed = pull + handDip * density - gripLift;
+        float wristX = hand.wristOffset(exposed, swing);
         if (drawFold) {
             layer = canvas.save();
+            canvas.clipRect(0, Math.max(0, topAnchor - 2 * density), getWidth(), getHeight());
             canvas.translate(content.getLeft(), content.getTop() + pull);
-            paper.draw(canvas, snapshot, meshPaint, center - content.getLeft(),
-                    topAnchor + 5 * density - content.getTop(), pull, crease);
+            float upperGap = Math.max(0, content.getTop() - topAnchor + 2 * density);
+            paper.draw(canvas, snapshot, meshPaint, pull, upperGap, gripLift,
+                    nearTension, farTension, clothLag, wristX);
             canvas.restoreToCount(layer);
         }
-        hand.draw(canvas, center, topAnchor, pull, swing, grip);
+        hand.draw(canvas, center, topAnchor, exposed,
+                wristX, elbow, wristFlex, grip);
     }
 
     private float restPull() {
-        return Math.min(154 * density, Math.max(85 * density, getHeight() * 0.31f));
+        return Math.min(134 * density, Math.max(78 * density, getHeight() * 0.30f));
     }
 
     static float lerp(float start, float end, float t) {

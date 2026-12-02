@@ -1,0 +1,4 @@
+<resources>
+    <item type="id" name="pullhand_refresh_action" />
+    <string name="pullhand_refresh_action_label">Refresh</string>
+</resources>

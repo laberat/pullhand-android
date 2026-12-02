@@ -89,13 +89,13 @@ final class HandDrawing {
 
     private void drawSilhouette(Canvas canvas, float reach, float wristX, float elbow,
                                 float wristFlex, float curl) {
-        float wristY = reach - PullHandLayout.lerp(28.4f, 19.2f, curl);
+        float wristY = reach - PullHandScene.lerp(28.4f, 19.2f, curl);
         float length = Math.max(0, wristY + 8);
         float bend = elbow * Math.min(11, length * .15f);
         float angle = (float) Math.toDegrees(Math.atan2(-(wristX * 1.6f - bend * 3),
                 Math.max(36, length))) + wristFlex;
         for (int i = 0; i < curve.length; i++) {
-            curve[i] = PullHandLayout.lerp(OPEN[i], HELD[i], curl);
+            curve[i] = PullHandScene.lerp(OPEN[i], HELD[i], curl);
         }
         pose.setRotate(angle);
         pose.postTranslate(wristX, wristY);
@@ -132,7 +132,7 @@ final class HandDrawing {
         paint.setShader(null);
 
         // As the thumb rolls over, only its small inner edge becomes visible.
-        float tuck = PullHandLayout.smooth((curl - .24f) / .76f);
+        float tuck = PullHandScene.smooth((curl - .24f) / .76f);
         if (tuck > 0) {
             thumbTurn.rewind();
             thumbTurn.moveTo(12.2f, 12);

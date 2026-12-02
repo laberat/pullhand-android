@@ -71,10 +71,10 @@ final class PaperDrawing {
         int col = (int) x;
         int row = (int) y;
         int i = row * COVERAGE + col;
-        float upper = PullHandLayout.lerp(heights[i] & 255, heights[i + 1] & 255, x - col);
-        float lower = PullHandLayout.lerp(heights[i + COVERAGE] & 255,
+        float upper = PullHandScene.lerp(heights[i] & 255, heights[i + 1] & 255, x - col);
+        float lower = PullHandScene.lerp(heights[i + COVERAGE] & 255,
                 heights[i + COVERAGE + 1] & 255, x - col);
-        return PullHandLayout.lerp(upper, lower, y - row) * (40 / 255f) - 8;
+        return PullHandScene.lerp(upper, lower, y - row) * (40 / 255f) - 8;
     }
 
     private final class Surface {
@@ -110,20 +110,20 @@ final class PaperDrawing {
                     y[i] = dy;
                     float px = center + dx * density;
                     float contentDepth = (height - padding) / density - gripY;
-                    float fade = PullHandLayout.smooth(Math.min(px, width - px) / (25 * density))
-                            * PullHandLayout.smooth((contentDepth - dy) / 62);
+                    float fade = PullHandScene.smooth(Math.min(px, width - px) / (25 * density))
+                            * PullHandScene.smooth((contentDepth - dy) / 62);
                     // Below the pinch the material can trail. Above it the blank
                     // hem must fit monotonically between the slot and the pinch.
                     float below = Math.max(0, dy);
-                    float upper = PullHandLayout.clamp(1 + dy / Math.max(1f, padding / density + gripY));
+                    float upper = PullHandScene.clamp(1 + dy / Math.max(1f, padding / density + gripY));
                     float radius = (float) Math.hypot(dx, below * .85f);
                     gather[i] = (float) Math.exp(-dx * dx / 3200f - below * below / 4200f)
                             * fade * upper;
-                    local[i] = 1 - PullHandLayout.smooth((radius - 9) / 85);
+                    local[i] = 1 - PullHandScene.smooth((radius - 9) / 85);
                     slack[i] = dy > 0 ? (1 - local[i]) * fade
-                            * PullHandLayout.smooth(dy / 26) * (1 - PullHandLayout.smooth((radius - 55) / 145)) : 0;
-                    relief[i] = sampleHeight(dx, dy) * fade * PullHandLayout.smooth(dy / 24);
-                    upperWeight[i] = PullHandLayout.smooth(-dy / 11);
+                            * PullHandScene.smooth(dy / 26) * (1 - PullHandScene.smooth((radius - 55) / 145)) : 0;
+                    relief[i] = sampleHeight(dx, dy) * fade * PullHandScene.smooth(dy / 24);
+                    upperWeight[i] = PullHandScene.smooth(-dy / 11);
                     edge[i] = fade;
                 }
             }
@@ -131,7 +131,7 @@ final class PaperDrawing {
 
         void project(float gapScale, float lift, float near, float far, float lag, float wristX) {
             for (int i = 0; i < x.length; i++) {
-                float tension = PullHandLayout.lerp(far, near, local[i]);
+                float tension = PullHandScene.lerp(far, near, local[i]);
                 float pinch = gather[i];
                 float dx = x[i] * (1 - .255f * tension * pinch) + wristX * pinch * near;
                 float dy = y[i] < 0 ? y[i] * gapScale : y[i];
@@ -139,7 +139,7 @@ final class PaperDrawing {
                 vertices[i * 2] = center + dx * density;
                 vertices[i * 2 + 1] = (dy + gripY) * density;
                 if (opacity != null) {
-                    float visible = PullHandLayout.lerp(1, PullHandLayout.smooth((gapScale - .23f) / .52f),
+                    float visible = PullHandScene.lerp(1, PullHandScene.smooth((gapScale - .23f) / .52f),
                             upperWeight[i]);
                     opacity[i] = Color.argb(Math.round(255 * tension * visible * edge[i]), 255, 255, 255);
                 }

@@ -2,6 +2,7 @@ package com.example.pullhand.demo;
 
 import android.app.Activity;
 import android.content.Context;
+import android.content.Intent;
 import android.content.res.ColorStateList;
 import android.content.res.Configuration;
 import android.graphics.Canvas;
@@ -28,21 +29,13 @@ import com.example.pullhand.PullHandLayout;
 
 import java.util.Locale;
 
+import com.example.pullhand.demo.PaletteSheet.Palette;
+import static com.example.pullhand.demo.PaletteSheet.PALETTES;
+
 public final class MainActivity extends Activity {
     private static final int MATCH = FrameLayout.LayoutParams.MATCH_PARENT;
     private static final int WRAP = FrameLayout.LayoutParams.WRAP_CONTENT;
     private static final int DEMO_LOAD_MS = 1660;
-
-    private static final Palette[] PALETTES = {
-            new Palette("柿子红", "饱满的暖红", 0xffa84437, 0xffe3925e, 0xfff5c58f),
-            new Palette("松针绿", "湿润的冷绿", 0xff365a4f, 0xff789376, 0xffccd4aa),
-            new Palette("钴蓝", "干净的深蓝", 0xff364d90, 0xff7e92c3, 0xffbbc7e4),
-            new Palette("栗壳棕", "带一点红的棕", 0xff765045, 0xffb98167, 0xffe1aa89),
-            new Palette("桑葚紫", "偏冷的果实色", 0xff774c72, 0xffaf79a0, 0xffe2afc4),
-            new Palette("橄榄黄", "带一点绿的黄", 0xff706025, 0xffaa964c, 0xffe1c975),
-            new Palette("灰鸽蓝", "雾一样的蓝灰", 0xff515c69, 0xff869da8, 0xffc1cdd3),
-            new Palette("砖粉", "柔和的砖红", 0xff8e4f58, 0xffc08088, 0xffe3abb0)
-    };
 
     private final Handler handler = new Handler(Looper.getMainLooper());
     private PullHandLayout pullHand;
@@ -144,7 +137,17 @@ public final class MainActivity extends Activity {
         titleBar.addView(refreshButton, buttonParams);
 
         message = label("下拉纸页，换一组配色", 14, muted, Typeface.DEFAULT);
-        addToSheet(message, WRAP, 8);
+        LinearLayout status = new LinearLayout(this);
+        status.setGravity(Gravity.CENTER_VERTICAL);
+        addToSheet(status, WRAP, 4);
+        status.addView(message, new LinearLayout.LayoutParams(0, WRAP, 1));
+        Button compare = new Button(this, null, android.R.attr.borderlessButtonStyle);
+        compare.setAllCaps(false);
+        compare.setText(R.string.compose_demo);
+        compare.setTextColor(accent);
+        compare.setOnClickListener(v -> startActivity(new Intent(this, ComposeDemoActivity.class)
+                .putExtra("paletteIndex", paletteIndex)));
+        status.addView(compare);
         message.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
 
         feature = new FrameLayout(this);
@@ -330,22 +333,6 @@ public final class MainActivity extends Activity {
         super.onDestroy();
     }
 
-    private static final class Palette {
-        final String name;
-        final String note;
-        final int base;
-        final int middle;
-        final int light;
-
-        Palette(String name, String note, int base, int middle, int light) {
-            this.name = name;
-            this.note = note;
-            this.base = base;
-            this.middle = middle;
-            this.light = light;
-        }
-    }
-
     private static final class PaletteArt extends View {
         private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
         private final Palette palette;
@@ -358,28 +345,7 @@ public final class MainActivity extends Activity {
 
         @Override protected void onDraw(Canvas canvas) {
             super.onDraw(canvas);
-            float unit = Math.min(getHeight(), getWidth() * 0.67f) / 190f;
-            int restore = canvas.save();
-            canvas.translate(getWidth(), getHeight() * 0.50f);
-            canvas.scale(unit, unit);
-            canvas.rotate(-24f);
-            paint.setColor(0x2853271d);
-            canvas.drawRoundRect(-141, -79, -35, 70, 3, 3, paint);
-            paint.setColor(palette.middle);
-            canvas.drawRoundRect(-145, -86, -39, 63, 3, 3, paint);
-            paint.setColor(0xfff9ede0);
-            canvas.drawRect(-145, 31, -39, 61, paint);
-            canvas.rotate(40f, -47, 8);
-            paint.setColor(0x3053271d);
-            canvas.drawRoundRect(-112, -59, 4, 93, 3, 3, paint);
-            paint.setColor(palette.light);
-            canvas.drawRoundRect(-117, -66, -1, 86, 3, 3, paint);
-            paint.setColor(0xfffbefe2);
-            canvas.drawRect(-117, 50, -1, 84, paint);
-            paint.setColor(0x52614c41);
-            canvas.drawRoundRect(-108, 62, -75, 63, 0.5f, 0.5f, paint);
-            canvas.drawRoundRect(-108, 67, -92, 68, 0.5f, 0.5f, paint);
-            canvas.restoreToCount(restore);
+            PaletteSheet.drawArt(canvas, getWidth(), getHeight(), palette, paint);
         }
     }
 }

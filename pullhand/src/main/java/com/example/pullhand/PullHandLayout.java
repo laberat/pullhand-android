@@ -5,10 +5,7 @@ import android.animation.Animator;
 import android.animation.AnimatorListenerAdapter;
 import android.animation.ValueAnimator;
 import android.content.Context;
-import android.graphics.Bitmap;
 import android.graphics.Canvas;
-import android.graphics.Paint;
-import android.graphics.Rect;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
@@ -42,42 +39,24 @@ public final class PullHandLayout extends FrameLayout {
         boolean canScrollUp(View content);
     }
 
-    private static final int GRIP_MS = 280;
-    private static final int REEL_MS = 270;
-    private static final int SETTLE_MS = 420;
     private static final LinearInterpolator LINEAR = new LinearInterpolator();
 
     private final Handler mainHandler = new Handler(Looper.getMainLooper());
     private final float density;
     private final int touchSlop;
-    private final HandDrawing hand;
-    private final HandSearch search = new HandSearch();
-    private final PaperDrawing paper;
-    private final Paint meshPaint = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
+    private final PullHandScene scene;
 
     private OnRefreshListener onRefresh;
     private OnStateChangedListener onStateChanged;
     private CanScrollUpCallback canScrollUp;
     private State state = State.IDLE;
     private ValueAnimator animator;
-    private Bitmap snapshot;
-    private int snapshotPadding;
     private boolean reducedMotion;
     private boolean dragging;
     private int activePointer = MotionEvent.INVALID_POINTER_ID;
     private float startX;
     private float startY;
     private float topAnchor;
-    private float pull;
-    private float swing;
-    private float elbow;
-    private float wristFlex;
-    private float handDip;
-    private float grip;
-    private float gripLift;
-    private float nearTension;
-    private float farTension;
-    private float clothLag;
     private long refreshId;
 
     public PullHandLayout(Context context) {
@@ -93,8 +72,7 @@ public final class PullHandLayout extends FrameLayout {
         density = getResources().getDisplayMetrics().density;
         topAnchor = 5 * density;
         touchSlop = ViewConfiguration.get(context).getScaledTouchSlop();
-        hand = new HandDrawing(density);
-        paper = new PaperDrawing(getResources(), density);
+        scene = new PullHandScene(getResources(), density);
         setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_YES);
     }
 
@@ -123,8 +101,7 @@ public final class PullHandLayout extends FrameLayout {
 
     /** Applies the palette of the content surface to the origin and fold shading. */
     public void setArtworkColors(int slotColor, int slotRimColor, boolean darkPaper) {
-        hand.setColors(slotColor, slotRimColor);
-        paper.setDarkPaper(darkPaper);
+        scene.colors(slotColor, slotRimColor, darkPaper);
         invalidate();
     }
 
@@ -277,9 +254,7 @@ public final class PullHandLayout extends FrameLayout {
     }
 
     private void updateDrag(float y) {
-        float distance = Math.max(0, y - startY) / density;
-        pull = restPull() * (1f - (float) Math.exp(-distance / 102f)) * 1.20f;
-        boolean armed = pull >= restPull() * 0.75f;
+        boolean armed = scene.drag(y - startY, scene.restPull(getHeight()));
         if (armed && state != State.ARMED) {
             performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK);
         }
@@ -291,21 +266,13 @@ public final class PullHandLayout extends FrameLayout {
         reducedMotion = !ValueAnimator.areAnimatorsEnabled();
         changeState(State.REFRESHING);
         long id = ++refreshId;
-        float startPull = pull;
+        float startPull = scene.pull;
         if (reducedMotion) {
-            pull = 0;
+            scene.pull = 0;
             invalidate();
         } else {
             animate(HandSearch.DURATION, ValueAnimator.INFINITE, elapsed -> {
-                float time = animationTime();
-                float entrance = smooth(time / 215f);
-                search.sample(elapsed);
-                pull = lerp(startPull, restPull(), easeOut(time / 260f));
-                swing = search.sway * entrance;
-                elbow = search.elbow * entrance;
-                wristFlex = search.flex * entrance;
-                handDip = search.dip * entrance;
-                grip = search.curl * entrance;
+                scene.search(animationTime(), elapsed, startPull, scene.restPull(getHeight()));
             }, null);
         }
         OnRefreshListener listener = onRefresh;
@@ -333,56 +300,15 @@ public final class PullHandLayout extends FrameLayout {
         }
 
         changeState(State.RELEASING);
-        float startPull = pull;
-        float startSwing = swing;
-        float startElbow = elbow;
-        float startWrist = wristFlex;
-        float startDip = handDip;
-        float startGrip = grip;
-        capturePaper();
-        animate(GRIP_MS + REEL_MS + SETTLE_MS, 0, elapsed -> {
-            if (elapsed < GRIP_MS) {
-                float turn = smooth(elapsed / 154f);
-                float fingers = smooth((elapsed - 26f) / 157f);
-                pull = lerp(startPull, restPull(), turn);
-                swing = startSwing * (1f - turn);
-                elbow = startElbow * (1f - smooth(elapsed / 206f));
-                wristFlex = lerp(startWrist, -7, turn);
-                handDip = startDip * (1 - turn) + 2.8f * fingers * (1 - smooth((elapsed - 138) / 142f));
-                grip = lerp(startGrip, 1, fingers);
-            }
-            drawClothPose(elapsed);
-        }, this::resetVisuals);
-    }
-
-    private void drawClothPose(float elapsed) {
-        if (elapsed < GRIP_MS) {
-            nearTension = .47f * smooth((elapsed - 101f) / 175f);
-            farTension = .16f * smooth((elapsed - 146f) / 134f);
-            gripLift = 9 * density * smooth((elapsed - 120f) / 160f);
-            return;
+        scene.beginRelease();
+        View content = getChildAt(0);
+        if (content != null) {
+            scene.capture(content.getWidth(), scene.captureHeight(content.getHeight()),
+                    getWidth() / 2f - content.getLeft(), topAnchor, content.getTop(),
+                    scene.restPull(getHeight()), content::draw);
         }
-        if (elapsed < GRIP_MS + REEL_MS) {
-            float reel = (elapsed - GRIP_MS) / REEL_MS;
-            float travel = reel * reel * (3 - 2 * reel);
-            pull = restPull() * (1 - travel);
-            grip = 1;
-            handDip = 0;
-            swing = .16f * (float) Math.sin(reel * Math.PI);
-            elbow = 0;
-            wristFlex = lerp(-7, 6, smooth(reel));
-            nearTension = lerp(.47f, 1, smooth(reel * 1.75f));
-            farTension = lerp(.16f, 1, smooth((reel - .06f) / .83f));
-            gripLift = density * lerp(9, 34, smooth(reel * 1.23f));
-            clothLag = 58f * reel * (1 - reel);
-            return;
-        }
-        float settle = clamp((elapsed - GRIP_MS - REEL_MS) / SETTLE_MS);
-        pull = 0;
-        gripLift = 34 * density * (1 - easeOut(settle));
-        nearTension = 1 - easeOut(settle / .76f);
-        farTension = (1 - settle) * (1 - settle);
-        clothLag = (float) Math.sin(settle * 2 * Math.PI) * 4f * (1 - settle) * (1 - settle);
+        animate(PullHandScene.RELEASE_MS, 0,
+                elapsed -> scene.release(elapsed, scene.restPull(getHeight())), this::resetVisuals);
     }
 
     private void cancelPull() {
@@ -391,8 +317,8 @@ public final class PullHandLayout extends FrameLayout {
             return;
         }
         changeState(State.RELEASING);
-        float startPull = pull;
-        animate(240, 0, elapsed -> pull = startPull * (1f - easeOut(elapsed / 240f)),
+        float startPull = scene.pull;
+        animate(PullHandScene.CANCEL_MS, 0, elapsed -> scene.cancel(elapsed, startPull),
                 this::resetVisuals);
     }
 
@@ -451,17 +377,7 @@ public final class PullHandLayout extends FrameLayout {
 
     private void resetVisuals() {
         stopAnimator();
-        pull = 0;
-        grip = 0;
-        swing = 0;
-        elbow = 0;
-        wristFlex = 0;
-        handDip = 0;
-        gripLift = 0;
-        nearTension = 0;
-        farTension = 0;
-        clothLag = 0;
-        snapshot = null;
+        scene.reset();
         changeState(State.IDLE);
         invalidate();
     }
@@ -475,33 +391,7 @@ public final class PullHandLayout extends FrameLayout {
 
     @Override protected void onSizeChanged(int w, int h, int oldWidth, int oldHeight) {
         super.onSizeChanged(w, h, oldWidth, oldHeight);
-        snapshot = null;
-    }
-
-    private void capturePaper() {
-        View content = getChildAt(0);
-        if (content == null || content.getWidth() == 0 || content.getHeight() == 0) {
-            return;
-        }
-        int width = content.getWidth();
-        int height = Math.min(content.getHeight(), Math.round(density * 292));
-        snapshotPadding = Math.round(Math.max(pull, restPull()) + 18 * density);
-        snapshot = Bitmap.createBitmap(width, snapshotPadding + height, Bitmap.Config.ARGB_8888);
-        Canvas texture = new Canvas(snapshot);
-        texture.save();
-        texture.translate(0, snapshotPadding);
-        content.draw(texture);
-        texture.restore();
-
-        // Extend the top edge of the page into the exposed area above the grip.
-        int[] firstRow = new int[width];
-        snapshot.getPixels(firstRow, 0, width, 0, snapshotPadding, width, 1);
-        Bitmap extendedEdge = Bitmap.createBitmap(firstRow, width, 1, Bitmap.Config.ARGB_8888);
-        texture.drawBitmap(extendedEdge, null, new Rect(0, 0, width, snapshotPadding), null);
-        float gripOffset = Math.max(1 - snapshotPadding / density,
-                Math.min(height / density - 1, (topAnchor - content.getTop()) / density - 3.5f));
-        paper.prepare(width, snapshot.getHeight(), snapshotPadding, getWidth() / 2f - content.getLeft(),
-                gripOffset);
+        scene.discardSnapshot();
     }
 
     @Override protected void dispatchDraw(Canvas canvas) {
@@ -510,51 +400,7 @@ public final class PullHandLayout extends FrameLayout {
             super.dispatchDraw(canvas);
             return;
         }
-        float center = getWidth() / 2f;
-        boolean drawFold = snapshot != null && Math.max(nearTension, farTension) > .005f;
-        int layer = canvas.save();
-        canvas.translate(0, pull);
-        if (drawFold) {
-            float join = content.getTop() + snapshot.getHeight() - snapshotPadding - 2 * density;
-            canvas.clipRect(0, join, getWidth(), getHeight());
-        }
-        super.dispatchDraw(canvas);
-        canvas.restoreToCount(layer);
-
-        float exposed = pull + handDip * density - gripLift;
-        float wristX = hand.wristOffset(exposed, swing);
-        if (drawFold) {
-            layer = canvas.save();
-            canvas.clipRect(0, Math.max(0, topAnchor - 2 * density), getWidth(), getHeight());
-            canvas.translate(content.getLeft(), content.getTop() + pull);
-            float upperGap = Math.max(0, content.getTop() - topAnchor + 2 * density);
-            paper.draw(canvas, snapshot, meshPaint, pull, upperGap, gripLift,
-                    nearTension, farTension, clothLag, wristX);
-            canvas.restoreToCount(layer);
-        }
-        hand.draw(canvas, center, topAnchor, exposed,
-                wristX, elbow, wristFlex, grip);
-    }
-
-    private float restPull() {
-        return Math.min(134 * density, Math.max(78 * density, getHeight() * 0.30f));
-    }
-
-    static float lerp(float start, float end, float t) {
-        return start + (end - start) * t;
-    }
-
-    static float clamp(float t) {
-        return Math.max(0, Math.min(1, t));
-    }
-
-    static float smooth(float t) {
-        t = clamp(t);
-        return t * t * (3f - 2f * t);
-    }
-
-    private static float easeOut(float t) {
-        float left = 1f - clamp(t);
-        return 1f - left * left * left;
+        scene.draw(canvas, getWidth(), getHeight(), content.getLeft(), content.getTop(),
+                topAnchor, super::dispatchDraw);
     }
 }

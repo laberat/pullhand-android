@@ -36,7 +36,7 @@ final class HandSearch {
         float phase = (time - TIME[segment]) / duration;
         float square = phase * phase;
         float cube = square * phase;
-        float motion = PullHandLayout.lerp(curve[segment], curve[segment + 1], 3 * square - 2 * cube);
+        float motion = PullHandScene.lerp(curve[segment], curve[segment + 1], 3 * square - 2 * cube);
         return motion + duration * ((cube - 2 * square + phase) * velocity(curve, segment)
                 + (cube - square) * velocity(curve, segment + 1));
     }

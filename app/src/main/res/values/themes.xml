@@ -7,5 +7,7 @@
         <item name="android:colorAccent">#963D37</item>
     </style>
     <string name="app_name">纸上色谱</string>
+    <string name="compose_demo">Compose 版</string>
+    <string name="view_demo">View 版</string>
     <string name="palette_changed">已换色 · %1$s</string>
 </resources>

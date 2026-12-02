@@ -13,7 +13,9 @@
 
 ## 运行 Demo
 
-用 Android Studio 打开项目，选择 `app` 运行。也可以用 JDK 17 和 Android SDK 36 从命令行构建。
+**直接安装** · 在 [GitHub Releases](https://github.com/laberat/pullhand-android/releases/latest) 下载已签名的 Demo APK，支持 Android 8.0（API 26）及以上。发布版使用独立包名，可与本地调试版共存。
+
+**从源码运行** · 用 Android Studio 打开项目，选择 `app` 运行。也可以用 JDK 17 和 Android SDK 36 从命令行构建。
 
 ```sh
 ./gradlew :app:assembleDebug :pullhand:assembleRelease :pullhand-compose:assembleRelease
@@ -31,7 +33,7 @@ adb install -r app/build/outputs/apk/debug/app-debug.apk
 | Android View | `implementation(project(":pullhand"))` | [MainActivity.java](app/src/main/java/com/example/pullhand/demo/MainActivity.java) |
 | Jetpack Compose | `implementation(project(":pullhand-compose"))` | [ComposeDemoActivity.kt](app/src/main/kotlin/com/example/pullhand/demo/ComposeDemoActivity.kt) |
 
-Release AAR 分别生成在各库模块的 `build/outputs/aar/`。如果手动复制 Compose AAR，还需要一起引入 View AAR、Compose Foundation 和相应依赖。项目依赖会自动处理这些关系。
+Release AAR 分别生成在各库模块的 `build/outputs/aar/`。如果手动复制 Compose AAR，还需要一起引入 View AAR、Compose Foundation 和相应依赖。项目依赖会自动处理这些关系。目前通过源码或 Release 中的 AAR 接入。
 
 ### Android View
 
@@ -97,4 +99,4 @@ PullHandRefresh(
 
 手的轮廓和布面模型在仓库中绘制和生成，两段演示录自本项目的 Android App。交互的视觉参考来自 [FlowLab Pullhand](https://www.flowlab.im/assets/pullhand) 和 [dev_TEMITAYO 的演示](https://x.com/dev_TEMITAYO/status/2127326779236884851/video/1)。
 
-本项目的组件和演示目前未指定开源许可证。仓库附带的 Gradle Wrapper 保留其 Apache-2.0 许可声明。
+本项目的组件和演示采用 [Apache License 2.0](LICENSE)。仓库附带的 Gradle Wrapper 保留其 Apache-2.0 许可声明。

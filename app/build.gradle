@@ -15,7 +15,14 @@ android {
         targetSdk 36
         testInstrumentationRunner 'androidx.test.runner.AndroidJUnitRunner'
         versionCode 1
-        versionName '1.0'
+        versionName '1.0.0'
+    }
+}
+
+androidComponents {
+    onVariants(selector().withBuildType('release')) { variant ->
+        // A release signed with its own key can coexist with the local debug demo.
+        variant.applicationId.set('io.github.laberat.pullhand.demo')
     }
 }
 

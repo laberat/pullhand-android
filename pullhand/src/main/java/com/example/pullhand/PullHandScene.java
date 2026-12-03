@@ -10,7 +10,7 @@ import android.graphics.Rect;
 final class PullHandScene {
     interface Painter { void draw(Canvas canvas); }
 
-    static final int GRIP_MS = 280;
+    static final int GRIP_MS = 340;
     static final int REEL_MS = 270;
     static final int SETTLE_MS = 420;
     static final int RELEASE_MS = GRIP_MS + REEL_MS + SETTLE_MS;
@@ -28,12 +28,13 @@ final class PullHandScene {
     private float wristFlex;
     private float handDip;
     private float grip;
+    private float thumb;
     private float gripLift;
     private float nearTension;
     private float farTension;
     private float clothLag;
 
-    private float startPull, startSwing, startElbow, startWrist, startDip, startGrip;
+    private float startPull, startSwing, startElbow, startWrist, startDip, startGrip, startThumb;
 
     PullHandScene(Resources resources, float density) {
         this.density = density;
@@ -47,7 +48,7 @@ final class PullHandScene {
     }
 
     float restPull(int height) {
-        return Math.min(134 * density, Math.max(78 * density, height * .30f));
+        return Math.min(111 * density, Math.max(75 * density, height * .30f));
     }
 
     boolean drag(float distancePx, float rest) {
@@ -65,6 +66,7 @@ final class PullHandScene {
         wristFlex = search.flex * entrance;
         handDip = search.dip * entrance;
         grip = search.curl * entrance;
+        thumb = search.thumb * entrance;
     }
 
     void beginRelease() {
@@ -74,27 +76,35 @@ final class PullHandScene {
         startWrist = wristFlex;
         startDip = handDip;
         startGrip = grip;
+        startThumb = thumb;
     }
 
     void release(float elapsed, float rest) {
         if (elapsed < GRIP_MS) {
-            float turn = smooth(elapsed / 154f);
-            float fingers = smooth((elapsed - 26f) / 157f);
+            float turn = smooth((elapsed - 18f) / 109f);
+            float reach = smooth(elapsed / 82f);
+            float close = smooth((elapsed - 96f) / 142f);
+            float lock = smooth((elapsed - 149f) / 118f);
             pull = lerp(startPull, rest, turn);
             swing = startSwing * (1f - turn);
-            elbow = startElbow * (1f - smooth(elapsed / 206f));
+            elbow = startElbow * (1f - smooth(elapsed / 165f));
             wristFlex = lerp(startWrist, -7, turn);
-            handDip = startDip * (1 - turn) + 2.8f * fingers * (1 - smooth((elapsed - 138) / 142f));
-            grip = lerp(startGrip, 1, fingers);
+            float lift = 9f * smooth(Math.abs(startSwing) / .68f)
+                    * smooth(elapsed / 44f) * (1 - smooth((elapsed - 74f) / 74f));
+            handDip = startDip * (1 - smooth(elapsed / 75f)) - lift
+                    + 2.6f * close * (1 - smooth((elapsed - 270f) / 70f));
+            // Leave the exploratory pose, open the hand, then close it once.
+            grip = lerp(lerp(startGrip, .03f, reach), 1, close);
+            thumb = lerp(lerp(startThumb, .36f, reach), 1, lock);
         }
         drawClothPose(elapsed, rest);
     }
 
     private void drawClothPose(float elapsed, float rest) {
         if (elapsed < GRIP_MS) {
-            nearTension = .47f * smooth((elapsed - 101f) / 175f);
-            farTension = .16f * smooth((elapsed - 146f) / 134f);
-            gripLift = 9 * density * smooth((elapsed - 120f) / 160f);
+            nearTension = .47f * smooth((elapsed - 249f) / (GRIP_MS - 249f));
+            farTension = .16f * smooth((elapsed - 273f) / (GRIP_MS - 273f));
+            gripLift = 9 * density * smooth((elapsed - 267f) / (GRIP_MS - 267f));
             return;
         }
         if (elapsed < GRIP_MS + REEL_MS) {
@@ -102,6 +112,7 @@ final class PullHandScene {
             float travel = reel * reel * (3 - 2 * reel);
             pull = rest * (1 - travel);
             grip = 1;
+            thumb = 1;
             handDip = 0;
             swing = .16f * (float) Math.sin(reel * Math.PI);
             elbow = 0;
@@ -127,6 +138,7 @@ final class PullHandScene {
     void reset() {
         pull = 0;
         grip = 0;
+        thumb = 0;
         swing = 0;
         elbow = 0;
         wristFlex = 0;
@@ -184,7 +196,7 @@ final class PullHandScene {
         canvas.restoreToCount(layer);
 
         float exposed = pull + handDip * density - gripLift;
-        float wristX = hand.wristOffset(exposed, swing);
+        float wristX = hand.wristOffset(pull, swing);
         if (drawFold) {
             layer = canvas.save();
             canvas.clipRect(0, Math.max(0, anchor - 2 * density), width, height);
@@ -195,7 +207,7 @@ final class PullHandScene {
             canvas.restoreToCount(layer);
         }
         hand.draw(canvas, center, anchor, exposed,
-                wristX, elbow, wristFlex, grip);
+                wristX, elbow, wristFlex, grip, thumb, smooth((handDip + 1) / 8));
     }
 
     static float lerp(float start, float end, float t) {

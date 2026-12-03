@@ -1,29 +1,46 @@
 package com.example.pullhand;
 
-/** A searching gesture with holds and small fingertip adjustments between reaches. */
+/** The hand lifts to travel and lowers only after it reaches a new spot. */
 final class HandSearch {
-    static final int DURATION = 3660;
-    private static final int[] TIME = {0, 170, 405, 548, 885, 1030, 1350, 1480, 1880,
-            2055, 2320, 2475, 2770, 2940, 3200, 3420, DURATION};
-    private static final float[] REACH = {0, -.11f, -.72f, -.67f, .02f, .21f, .90f, .87f, .12f,
-            .15f, -.44f, -.51f, -.20f, -.24f, .26f, .21f, 0};
-    private static final float[] DIP = {0, 4, -1, 3, -5, -6, 4, 5, -1, 4, 0, 3, -5, 1, 2, 3, 0};
-    private static final float[] FLEX = {0, 5, 15, 7, -5, -9, -14, -6, 8, -2, 14, 6, 3, 11, -8, -3, 0};
-    private static final float[] CURL = {.08f, .18f, .04f, .22f, .07f, .13f, .05f, .25f, .11f,
-            .22f, .12f, .19f, .33f, .15f, .06f, .21f, .08f};
+    static final int DURATION = 2770;
+    // Left touch, right touch, then a shallower touch on the way back.
+    private static final int[] TIME = {
+            0, 150, 335, 435, 510, 610, 760, 970, 1082, 1186, 1252, 1370,
+            1510, 1705, 1875, 1985, 2050, 2168, 2320, 2580, DURATION
+    };
+    private static final float[] REACH = {
+            0, -.14f, -.73f, -.75f, -.74f, -.73f, -.39f, .62f, .83f, .85f, .82f, .81f,
+            .47f, -.23f, -.55f, -.57f, -.54f, -.54f, -.24f, 0, 0
+    };
+    private static final float[] DIP = {
+            0, -11, -12, 9, 8, -10, -15, -14, -11, 9, 8, -12, -15, -14, -10, 6, 7, -9, -13, -2, 0
+    };
+    private static final float[] FLEX = {
+            0, 6, 11, 1, -4, 10, 8, -10, -11, -1, 4, -12, -9, 7, 11, 1, -3, 8, 5, -2, 0
+    };
+    private static final float[] CURL = {
+            .08f, .06f, .03f, .14f, .41f, .07f, .04f, .05f, .03f, .16f, .43f, .08f,
+            .04f, .06f, .03f, .13f, .36f, .08f, .05f, .09f, .08f
+    };
+    private static final float[] THUMB = {
+            .13f, .29f, .36f, .36f, .46f, .23f, .30f, .30f, .36f, .36f, .48f, .24f,
+            .30f, .29f, .36f, .35f, .45f, .21f, .30f, .18f, .13f
+    };
 
     float sway;
     float elbow;
     float dip;
     float flex;
     float curl;
+    float thumb;
 
     void sample(float time) {
         sway = at(REACH, time);
         elbow = at(REACH, time - 105);
-        dip = at(DIP, time - 24);
-        flex = at(FLEX, time - 62);
-        curl = at(CURL, time - 32);
+        dip = at(DIP, time);
+        flex = at(FLEX, time - 24);
+        curl = at(CURL, time - 23);
+        thumb = at(THUMB, time - 35);
     }
 
     private static float at(float[] curve, float time) {
